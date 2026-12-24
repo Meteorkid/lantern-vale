@@ -1,3 +1,5 @@
+const ENTRY_TITLE = 'Lantern Vale — hang 5 festival lanterns across one valley before dark, on foot or by cart';
+console.log(ENTRY_TITLE);
 // A working best-game-01 entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
 // modules, no library and no network request), and the program hands it in. It copies game/ and
