@@ -6,16 +6,15 @@
 
 An original open-world errand game in one static page — no build step, no network.
 
-Cross a whole valley on foot or by lantern-cart and hang five festival lanterns
-before dark: Wheatwind Mill, Gullrest Light, Pine Shrine, River Market and the
-Star Observatory. A gold route on the minimap (and the full map, `M`) always
-points at the next landmark; roads suit the cart, meadows suit your feet.
-Villagers wander their home landmarks, the mill sails turn, the lighthouse
-sweeps its beam at dusk, and fireflies come out as the afternoon clock runs
-toward festival night. Chat with 14 named villagers (E), gather 24 wish-stars
-scattered along the roads, cross 3 plank bridges over the river, watch each
-lit landmark string up its festival bunting — and when the fifth lantern is
-hung, sixty sky lanterns rise over the vale.
+Night walks: a wall of dusk sweeps the valley west to east, and only lit
+landmarks hold it back, each throwing a light-dome refuge. Race the front on
+foot or by lantern-cart and hang five festival lanterns — Wheatwind Mill,
+Gullrest Light, Pine Shrine, River Market, Star Observatory — before it takes
+your flame. In the dark you slow and your flame drains, but wish-stars count
+double; wind gusts shove you east; the minimap tracks the front live. Chat
+with 14 named villagers (E), gather 24 wish-stars and 90 fireflies, cross 3
+plank bridges, and when the fifth lantern is hung, sixty sky lanterns rise
+over the vale and you get an S-grade score receipt.
 
 ## Play
 

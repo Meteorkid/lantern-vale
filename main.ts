@@ -1,4 +1,4 @@
-const ENTRY_TITLE = 'Lantern Vale — hang 5 lanterns across one valley before dark, foot or cart · 6 landmarks · 7 roads · 3 bridges · 14 villagers · 24 wish-stars · 90 fireflies · gold-route map · sky-lantern finale';
+const ENTRY_TITLE = 'LANTERN VALE — night walks: a wall of dusk sweeps the valley, only lit landmarks hold it back · race it by cart · 5 lanterns · 6 landmarks · 14 villagers · 24 wish-stars (double in the dark) · light-dome refuges · S-grade receipt';
 console.log(ENTRY_TITLE);
 // A working best-game-01 entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES

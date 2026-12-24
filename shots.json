@@ -1,6 +1,6 @@
 [
   { "name": "1-title.jpg", "query": "?shot=start" },
-  { "name": "2-errand.jpg", "query": "?shot=play" },
-  { "name": "3-cart.jpg", "query": "?shot=drive" },
+  { "name": "2-front.jpg", "query": "?shot=drive" },
+  { "name": "3-dome.jpg", "query": "?shot=play" },
   { "name": "4-festival.jpg", "query": "?shot=festival" }
 ]

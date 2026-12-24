@@ -1,8 +1,9 @@
-// Lantern Vale — an original open-world errand game.
-// One valley, crossed on foot or by lantern-cart: five landmarks wait for their
-// festival lanterns before dusk. Talk to 14 named villagers, gather 24 wish-stars
-// and 90 fireflies, cross 3 river bridges, and end with a sky-lantern festival.
-// Map, gold route, quest chain, day cycle, bunting, petals, cart dust, chimes.
+// Lantern Vale — night walks. A wall of dusk sweeps the valley west to east;
+// only lit landmarks hold it back, each throwing a light-dome refuge. Race the
+// front on foot or by lantern-cart, hang 5 festival lanterns, keep your flame
+// alive in the dark (where wish-stars count double), talk to 14 named villagers,
+// gather 24 wish-stars and 90 fireflies, cross 3 bridges, ride out wind gusts,
+// and finish with a 60 sky-lantern festival and an S-grade score receipt.
 const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
 const W = 1280, H = 720;
 const params = new URLSearchParams(location.search);
@@ -82,12 +83,14 @@ const S = {
   inCart:false, cartX: 860, cartY: 1560, cartA: -0.4, speed: 0,
   quest: 0, lanterns: 0, delivered: [], firefliesGot: 0, starsGot: 0,
   msg: '', msgT: 0, camX: 760, camY: 1500, keys:{}, done:false, bubble:null,
+  flame: 100, caught: 0, vx: 0, vy: 0, gustT: 14, gust: 0, warnT: 0, startT: 0,
 };
-if (shot==='start'){ S.mode='title'; }
-if (shot==='play'){ S.px=1420; S.py=900; S.quest=1; S.lanterns=5; S.dayT=.38; S.starsGot=3;
-  S.bubble={name:'Miller Bram', text:'Mind the sails! They turn faster when the wind smells of festival.', x:1560, y:830, t:99}; }
-if (shot==='drive'){ S.inCart=true; S.px=S.cartX=1980; S.py=S.cartY=1010; S.cartA=-.55; S.quest=2; S.lanterns=4; S.delivered=['windmill']; S.dayT=.55; S.starsGot=7; S.firefliesGot=4;
-  S.msg='Lantern hung at Wheatwind Mill. 4 to go — follow the gold route.'; S.msgT=99; }
+if (shot==='start'){ S.mode='title'; S.dayT=.52; S.delivered=['windmill','shrine']; S.quest=2; S.lanterns=3; }
+if (shot==='play'){ S.px=1420; S.py=900; S.quest=2; S.lanterns=4; S.dayT=.5; S.starsGot=9; S.firefliesGot=6;
+  S.delivered=['windmill'];
+  S.bubble={name:'Miller Bram', text:'See that? My lit mill holds the night back. Rest in the dome!', x:1560, y:830, t:99}; }
+if (shot==='drive'){ S.inCart=true; S.px=S.cartX=1980; S.py=S.cartY=1010; S.cartA=-.55; S.speed=390; S.quest=2; S.lanterns=4; S.delivered=['windmill']; S.dayT=.58; S.starsGot=7; S.firefliesGot=4; S.flame=62;
+  S.msg='The dusk front is 40 m behind you — drive!'; S.msgT=99; }
 S.camX=S.px; S.camY=S.py;
 if (shot==='dusk'||shot==='festival'){ S.px=2560; S.py=2030; S.quest=6; S.lanterns=0;
   S.delivered=['windmill','lighthouse','shrine','market','observatory']; S.dayT=.9; S.done=true;
@@ -102,7 +105,7 @@ addEventListener('keydown', e=>{ S.keys[e.key.toLowerCase()]=true;
 });
 addEventListener('keyup', e=>S.keys[e.key.toLowerCase()]=false);
 cv.addEventListener('click', ()=>{ if (S.mode==='title') startGame(); });
-function startGame(){ S.mode='play'; say('Elder Wen is waiting by the village well. Follow the gold route.'); tone(523,.15); }
+function startGame(){ S.mode='play'; S.dayT=.18; S.startT=S.t; say('Night is walking in from the west. Get the lanterns from Elder Wen — fast!'); tone(523,.15); }
 function say(m){ S.msg=m; S.msgT=6; }
 
 // tiny synth chime (starts on first user gesture)
@@ -141,13 +144,32 @@ function spawnBurst(x,y){ for (let i=0;i<26;i++){ const a=rnd()*6.28, v=40+rnd()
 function releaseSkyLanterns(n){ for (let i=0;i<n;i++)
   skyLanterns.push({x:S.px+(rnd()-.5)*1500, y:S.py+200+rnd()*500, ph:rnd()*6.28, s:.6+rnd()*.9}); }
 
+function frontX(){ return -520 + Math.max(0,(S.dayT-.18)/.77)*4320; }
+function inDome(x,y){ return LANDMARKS.some(l=>(S.delivered.includes(l.id)||(l.id==='village'&&S.quest>0)) && Math.hypot(x-l.x,y-l.y)<400); }
+function inDark(){ return !S.done && S.px < frontX() && !inDome(S.px,S.py); }
+function score(){ const timeBonus=S.done?Math.max(0,Math.round((1-S.dayT)*3000)):0;
+  return S.delivered.length*1000 + S.starsGot*60 + S.firefliesGot*25 - S.caught*350 + timeBonus; }
+function grade(){ const v=score(); return v>=8200?'S':v>=6800?'A':v>=5200?'B':v>=3600?'C':'D'; }
 function update(dt){
   S.t+=dt; if (S.msgT>0) S.msgT-=dt;
   if (S.mode!=='play') return;
-  S.dayT=Math.min(1, S.dayT + dt/900); // a slow afternoon into night
+  if (!shot) S.dayT=Math.min(1, S.dayT + dt/780); // afternoon into night; the front rides this clock
+  const dark=inDark();
+  if (dark){ S.flame-=13*dt; S.warnT-=dt;
+    if (S.warnT<=0){ S.warnT=2.2; tone(196,.3); }
+    if (S.flame<=0){ S.caught++; S.flame=100;
+      const safe=LANDMARKS.filter(l=>S.delivered.includes(l.id)||l.id==='village')
+        .sort((a,b)=>Math.hypot(a.x-S.px,a.y-S.py)-Math.hypot(b.x-S.px,b.y-S.py))[0];
+      S.px=safe.x+60; S.py=safe.y+80; if (S.inCart){ S.cartX=S.px; S.cartY=S.py; S.speed=0; }
+      say(`The dark took your flame! You wake in the light of ${safe.name}.`); tone(147,.5); } }
+  else S.flame=Math.min(100,S.flame+16*dt);
+  // wind gusts: telegraphed, push east, stronger in the cart
+  S.gustT-=dt; if (S.gustT<=0){ S.gustT=15+rnd()*8; S.gust=3; say('Wind gust! The vale pushes you east — steer into it.'); tone(880,.12); }
+  if (S.gust>0){ S.gust-=dt; const push=(S.inCart?95:55)*dt;
+    S.px=clamp(S.px+push,40,WORLD.w-40); if (S.inCart) S.cartX=S.px; }
   const k=S.keys, run=k['shift']?1.7:1;
   if (S.inCart){
-    if (k['w']||k['arrowup']) S.speed=Math.min(430,S.speed+260*dt);
+    if (k['w']||k['arrowup']) S.speed=Math.min(dark?270:460,S.speed+300*dt);
     else if (k['s']||k['arrowdown']) S.speed=Math.max(-120,S.speed-320*dt);
     else S.speed*=Math.pow(.4,dt);
     if (k['a']||k['arrowleft']) S.cartA-=1.9*dt*Math.sign(S.speed||1);
@@ -159,9 +181,11 @@ function update(dt){
     let dx=(k['d']||k['arrowright']?1:0)-(k['a']||k['arrowleft']?1:0);
     let dy=(k['s']||k['arrowdown']?1:0)-(k['w']||k['arrowup']?1:0);
     S.moving=!!(dx||dy);
-    if (S.moving){ const m=Math.hypot(dx,dy), sp=215*run;
-      S.px=clamp(S.px+dx/m*sp*dt,40,WORLD.w-40); S.py=clamp(S.py+dy/m*sp*dt,40,WORLD.h-40);
-      if (dx) S.dir=Math.sign(dx); S.walkPh+=dt*11*run; }
+    const m=Math.hypot(dx,dy)||1, sp=(dark?150:228)*run;
+    S.vx+=((S.moving?dx/m*sp:0)-S.vx)*Math.min(1,dt*9);
+    S.vy+=((S.moving?dy/m*sp:0)-S.vy)*Math.min(1,dt*9);
+    S.px=clamp(S.px+S.vx*dt,40,WORLD.w-40); S.py=clamp(S.py+S.vy*dt,40,WORLD.h-40);
+    if (S.moving){ if (dx) S.dir=Math.sign(dx); S.walkPh+=dt*11*run; }
   }
   for (const n of npcs){ n.x=n.home.x+Math.sin(S.t*.14+n.ph)*150; n.y=n.home.y+Math.cos(S.t*.11+n.ph)*95; }
   if (S.bubble){ S.bubble.t-=dt; if (S.bubble.t<=0) S.bubble=null; }
@@ -175,8 +199,9 @@ function update(dt){
   S.camX += (S.px-S.camX)*Math.min(1,dt*4); S.camY += (S.py-S.camY)*Math.min(1,dt*4);
 }
 function collectWishStars(){ for (const s of wishStars){
-  if (!s.got && Math.hypot(s.x-S.px,s.y-S.py)<42){ s.got=true; S.starsGot++; spawnBurst(s.x,s.y);
-    say(`Wish-star gathered! ${S.starsGot}/24 — the meadow keeps your wish.`); tone(1568,.18); } } }
+  if (!s.got && Math.hypot(s.x-S.px,s.y-S.py)<42){ s.got=true; const dbl=inDark()?2:1;
+    S.starsGot=Math.min(24,S.starsGot+dbl); spawnBurst(s.x,s.y);
+    say(dbl>1?`Wish-star in the dark counts double! ${S.starsGot}/24`:`Wish-star gathered! ${S.starsGot}/24 — the meadow keeps your wish.`); tone(1568,.18); } } }
 function collectFireflies(){ for (const f of fireflies){
   if (Math.hypot(f.x-S.px,f.y-S.py)<36 && S.dayT>.55){ f.x=-999; S.firefliesGot++; tone(1318,.12);} } }
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -236,12 +261,41 @@ function draw(){
       ctx.arc(f.x+Math.sin(S.t+f.ph)*22,f.y+Math.cos(S.t*1.3+f.ph)*16,3.2,0,6.29); ctx.fill(); } }
   ctx.restore();
   if (sky.dark>0){ ctx.fillStyle=`rgba(16,24,54,${sky.dark})`; ctx.fillRect(0,0,W,H); }
+  drawDuskFront();
   drawSkyLanterns(); drawDriftingPetals();
   if (S.dayT>.55){ // warm lantern light around player
     const g=ctx.createRadialGradient(W/2,H/2,40,W/2,H/2,340);
     g.addColorStop(0,'rgba(255,190,90,.30)'); g.addColorStop(1,'rgba(255,190,90,0)');
     ctx.fillStyle=g; ctx.fillRect(0,0,W,H); }
   if (S.mode==='title') drawTitle(); else drawHUD(o);
+}
+function drawDuskFront(){
+  const fx=frontX()-(S.camX-W/2), cy=S.camY-H/2;
+  if (fx>-80){ // the wall of night, wavy edge, stars inside
+    const g=ctx.createLinearGradient(Math.max(0,fx-520),0,Math.max(1,fx),0);
+    g.addColorStop(0,'rgba(8,12,38,.88)'); g.addColorStop(.82,'rgba(20,22,58,.80)'); g.addColorStop(1,'rgba(64,44,96,.55)');
+    ctx.fillStyle=g; ctx.beginPath(); ctx.moveTo(0,0);
+    for (let y=0;y<=H;y+=36) ctx.lineTo(fx+Math.sin(y*.018+S.t*1.6)*26,y);
+    ctx.lineTo(0,H); ctx.closePath(); ctx.fill();
+    ctx.fillStyle='rgba(255,244,200,.9)';
+    for (let i=0;i<90;i++){ const x=(i*173)%Math.max(1,fx-10), y=(i*271)%H;
+      if (x<fx-24) ctx.fillRect(x,y,2.2,2.2); }
+    ctx.strokeStyle='rgba(255,170,90,.75)'; ctx.lineWidth=3; ctx.beginPath();
+    for (let y=0;y<=H;y+=36){ const x=fx+Math.sin(y*.018+S.t*1.6)*26; y?ctx.lineTo(x,y):ctx.moveTo(x,y); } ctx.stroke();
+    if (fx>60&&fx<W-40){ ctx.save(); ctx.translate(fx-16,H/2); ctx.rotate(-Math.PI/2);
+      ctx.fillStyle='#cdbcf2'; ctx.font='bold 19px Georgia'; ctx.textAlign='center';
+      ctx.fillText('☾  T H E   D U S K   F R O N T  ☾',0,0); ctx.restore(); } }
+  // light domes over lit landmarks hold the night back
+  for (const l of LANDMARKS){ if (!S.delivered.includes(l.id)&&!(l.id==='village'&&S.quest>0)) continue;
+    const x=l.x-(S.camX-W/2), y=l.y-cy; if (x<-440||x>W+440||y<-440||y>H+440) continue;
+    const g=ctx.createRadialGradient(x,y-40,30,x,y-40,400);
+    g.addColorStop(0,'rgba(255,205,110,.34)'); g.addColorStop(.75,'rgba(255,190,90,.13)'); g.addColorStop(1,'rgba(255,190,90,0)');
+    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y-40,400,0,6.29); ctx.fill();
+    ctx.strokeStyle='rgba(255,215,140,.35)'; ctx.lineWidth=2; ctx.setLineDash([7,11]);
+    ctx.beginPath(); ctx.arc(x,y-40,392,0,6.29); ctx.stroke(); ctx.setLineDash([]); }
+  if (S.gust>0){ ctx.strokeStyle='rgba(255,255,255,.5)'; ctx.lineWidth=2.5;
+    for (let i=0;i<14;i++){ const y=(i*97+S.t*260)%H, x=(i*211+S.t*900)%(W+160)-80;
+      ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+64,y-7); ctx.stroke(); } }
 }
 function shadow(x,y,rx){ ctx.fillStyle='rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(x,y,rx,rx*.32,0,0,6.29); ctx.fill(); }
 function drawTree(t){ shadow(t.x,t.y,26*t.s);
@@ -266,7 +320,7 @@ function drawLandmark(l){ const lit=S.delivered.includes(l.id);
     ctx.lineTo(l.x+20,l.y-128); ctx.lineTo(l.x+34,l.y); ctx.closePath(); ctx.fill();
     ctx.fillStyle='#8a5a3c'; ctx.beginPath(); ctx.moveTo(l.x-28,l.y-126); ctx.lineTo(l.x,l.y-162); ctx.lineTo(l.x+28,l.y-126); ctx.closePath(); ctx.fill();
     ctx.save(); ctx.translate(l.x,l.y-128); ctx.rotate(S.t*.5);
-    ctx.fillStyle='#f5efe0'; for (let i=0;i<4;i++){ ctx.rotate(Math.PI/2); ctx.fillRect(4,-7,86,14);} ctx.restore();
+    ctx.fillStyle='#f5efe0'; for (let i=0;i<4;i++){ ctx.rotate(Math.PI/2); ctx.fillRect(4,-6,62,12); ctx.strokeStyle='#c9b489'; ctx.strokeRect(4,-6,62,12);} ctx.restore();
     ctx.fillStyle='#5a4030'; ctx.fillRect(l.x-11,l.y-38,22,38); }
   else if (l.kind==='lighthouse'){ shadow(l.x,l.y,46);
     for (let i=0;i<5;i++){ ctx.fillStyle=i%2?'#c94f42':'#f2ead8';
@@ -396,7 +450,15 @@ function drawHUD(o){
   ctx.fillStyle='#fff6df'; ctx.font='600 21px Georgia';
   ctx.fillText(o?o.task:'Every landmark is lit. Wander the vale!',42,80);
   ctx.font='16px Georgia'; ctx.fillStyle='#cfd8ce';
-  ctx.fillText(`Lanterns: ${S.lanterns}   Lit: ${S.delivered.length}/5   ★ Wish-stars: ${S.starsGot}/24   Fireflies: ${S.firefliesGot}`,42,106);
+  ctx.fillText(`Lanterns: ${S.lanterns}   Lit: ${S.delivered.length}/5   ★ ${S.starsGot}/24   Fireflies: ${S.firefliesGot}   Score: ${score()}`,42,106);
+  // flame meter + dusk-front distance
+  ctx.fillStyle='rgba(18,28,34,.78)'; roundRect(186,138,372,42,11); ctx.fill();
+  ctx.fillStyle='#fff6df'; ctx.font='600 15px Georgia'; ctx.fillText('🔥 flame',200,166);
+  ctx.fillStyle='rgba(255,255,255,.18)'; roundRect(268,152,110,13,6); ctx.fill();
+  ctx.fillStyle=S.flame>35?'#ffb84d':'#e2543e'; roundRect(268,152,110*Math.max(0,S.flame)/100,13,6); ctx.fill();
+  const fd=Math.round((S.px-frontX())/10);
+  ctx.fillStyle=fd<0?'#ff9d8a':'#cdbcf2'; ctx.font='600 15px Georgia';
+  ctx.fillText(S.done?'☾ night held back':fd<0?'☾ IN THE DARK!':`☾ dusk front ${fd} m behind`,388,166);
   // clock
   const hrs=15+S.dayT*7, hh=Math.floor(hrs), mm=Math.floor((hrs-hh)*60);
   ctx.fillStyle='rgba(18,28,34,.78)'; roundRect(22,138,150,42,11); ctx.fill();
@@ -418,6 +480,12 @@ function drawHUD(o){
     ctx.fillText('The Vale Is Lit ✦',W/2,300);
     ctx.font='23px Georgia'; ctx.fillStyle='#fff6df';
     ctx.fillText('Five lanterns, five landmarks, one festival night. Thank you for playing.',W/2,348);
+    ctx.fillStyle='rgba(18,28,34,.85)'; roundRect(W/2-270,382,540,118,16); ctx.fill();
+    ctx.strokeStyle='#ffcd50'; ctx.lineWidth=2; ctx.stroke();
+    ctx.fillStyle='#ffcd50'; ctx.font='bold 30px Georgia';
+    ctx.fillText(`GRADE ${grade()}  ·  SCORE ${score()}`,W/2,428);
+    ctx.fillStyle='#fff6df'; ctx.font='19px Georgia';
+    ctx.fillText(`★ wish-stars ${S.starsGot}/24 · fireflies ${S.firefliesGot} · caught by dark ${S.caught}×`,W/2,462);
     ctx.textAlign='left'; }
 }
 function drawMinimap(o){
@@ -429,6 +497,9 @@ function drawMinimap(o){
   river.forEach((p,i)=>i?ctx.lineTo(x0+p[0]*sx,y0+p[1]*sy):ctx.moveTo(x0+p[0]*sx,y0+p[1]*sy)); ctx.stroke();
   ctx.strokeStyle='#c9a86a'; ctx.lineWidth=3;
   for (const r of ROADS){ ctx.beginPath(); r.forEach((p,i)=>i?ctx.lineTo(x0+p[0]*sx,y0+p[1]*sy):ctx.moveTo(x0+p[0]*sx,y0+p[1]*sy)); ctx.stroke(); }
+  ctx.fillStyle='rgba(20,22,64,.72)'; ctx.fillRect(x0,y0,Math.max(0,Math.min(mw,frontX()*sx)),mh);
+  ctx.strokeStyle='#b79ced'; ctx.lineWidth=2.5; ctx.beginPath();
+  ctx.moveTo(x0+frontX()*sx,y0); ctx.lineTo(x0+frontX()*sx,y0+mh); ctx.stroke();
   if (o){ ctx.strokeStyle='#ffcd50'; ctx.lineWidth=2.5; ctx.setLineDash([4,4]);
     ctx.beginPath(); ctx.moveTo(x0+S.px*sx,y0+S.py*sy); ctx.lineTo(x0+o.x*sx,y0+o.y*sy); ctx.stroke(); ctx.setLineDash([]); }
   for (const l of LANDMARKS){ ctx.fillStyle=S.delivered.includes(l.id)?'#ffd97a':l.color;
@@ -459,26 +530,26 @@ function drawBigMap(o){
   ctx.fillText('Press M to close · roads suit the cart, meadows suit your feet',W/2,632); ctx.textAlign='left';
 }
 function drawTitle(){
-  S.camX=1500+Math.sin(S.t*.05)*500; S.camY=1150+Math.cos(S.t*.04)*260;
+  if (!shot){ S.camX=1500+Math.sin(S.t*.05)*500; S.camY=1150+Math.cos(S.t*.04)*260; } else { S.camX=1650; S.camY=1050; }
   const g=ctx.createLinearGradient(0,0,0,H);
   g.addColorStop(0,'rgba(16,32,44,.25)'); g.addColorStop(1,'rgba(10,20,26,.78)');
   ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
   ctx.textAlign='center';
   ctx.fillStyle='#ffcd50'; ctx.font='600 21px Georgia';
-  ctx.fillText('✦  A N   O P E N - W O R L D   E R R A N D  ✦',W/2,196);
+  ctx.fillText('✦  N I G H T   W A L K S  ✦',W/2,196);
   ctx.fillStyle='#fff6df'; ctx.font='bold 96px Georgia';
   ctx.shadowColor='rgba(0,0,0,.5)'; ctx.shadowBlur=18;
   ctx.fillText('Lantern Vale',W/2,292); ctx.shadowBlur=0;
   ctx.font='24px Georgia'; ctx.fillStyle='#f2e8cf';
-  ctx.fillText('Cross one whole valley — on foot or by lantern-cart — and hang',W/2,344);
-  ctx.fillText('five festival lanterns before dark: mill, lighthouse, shrine,',W/2,378);
-  ctx.fillText('river market and the star observatory.',W/2,412);
+  ctx.fillText('A wall of dusk sweeps the valley. Only lit landmarks hold it back.',W/2,344);
+  ctx.fillText('Race the front by cart, hang five lanterns, keep your flame alive —',W/2,378);
+  ctx.fillText('in the dark, wish-stars count double.',W/2,412);
   const pulse=.75+.25*Math.sin(S.t*3);
   ctx.fillStyle=`rgba(255,205,80,${pulse})`; roundRect(W/2-190,462,380,62,31); ctx.fill();
   ctx.fillStyle='#4a3200'; ctx.font='bold 25px Georgia';
   ctx.fillText('▶  Press Enter to begin',W/2,503);
   ctx.fillStyle='#e8e2d0'; ctx.font='18px Georgia';
-  ctx.fillText('14 villagers to chat with · 24 wish-stars · 3 bridges · sky-lantern finale',W/2,572);
+  ctx.fillText('14 villagers · 24 wish-stars · 3 bridges · light-dome refuges · S-grade receipt',W/2,572);
   ctx.fillText('WASD walk · Shift run · E chat & cart · M map · catch fireflies at dusk',W/2,602);
   ctx.textAlign='left';
   drawMinimap(objective());
