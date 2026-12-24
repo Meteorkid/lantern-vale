@@ -1,6 +1,8 @@
 // Lantern Vale — an original open-world errand game.
 // One valley, crossed on foot or by lantern-cart: five landmarks wait for their
-// festival lanterns before dusk. Map, route, tasks, day cycle, NPCs, fireflies.
+// festival lanterns before dusk. Talk to 14 named villagers, gather 24 wish-stars
+// and 90 fireflies, cross 3 river bridges, and end with a sky-lantern festival.
+// Map, gold route, quest chain, day cycle, bunting, petals, cart dust, chimes.
 const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
 const W = 1280, H = 720;
 const params = new URLSearchParams(location.search);
@@ -43,23 +45,54 @@ for (let i=0;i<26;i++){ const a=rnd()*6.28, r=90+rnd()*260;
   houses.push({x:760+Math.cos(a)*r, y:1500+Math.sin(a)*r*.7, w:64+rnd()*40, hue:rnd()}); }
 for (let i=0;i<160;i++) rocks.push({x:rnd()*WORLD.w,y:rnd()*WORLD.h,s:6+rnd()*22});
 for (let i=0;i<700;i++) flowers.push({x:rnd()*WORLD.w,y:rnd()*WORLD.h,c:['#f2d16b','#e88ca0','#f5f0e1','#c39bd3'][i%4]});
+const VILLAGERS = [
+  ['Elder Wen','Before dark, child — the vale is counting on you.'],
+  ['Miller Bram','Mind the sails! They turn faster when the wind smells of festival.'],
+  ['Keeper Sella','From my light you can see every roof in the valley.'],
+  ['Sister Pine','The shrine pines hum when a lantern is near. Listen…'],
+  ['Trader Moss','River-market rule: a lit stall sells twice the plums.'],
+  ['Astronomer Vale','Tonight the stars lean close. Bring my lantern, stargazer.'],
+  ['Baker June','Festival buns at dusk — follow the smell of honey.'],
+  ['Ferryman Cole','Three bridges, one river, and my boat for the lazy.'],
+  ['Shepherd Ada','The sheep follow gold light. So do I, some evenings.'],
+  ['Smith Rook','I forged the cart axles. Drive it like you stole the moon.'],
+  ['Poet Lin','Five lanterns, five wishes — the sixth wish is yours.'],
+  ['Gardener Rue','Wish-stars fall where the meadow is kindest. Gather them!'],
+  ['Fisher Tam','Fireflies bite better than fish at dusk. Catch a jarful.'],
+  ['Widow Hart','My husband hung the first lantern. Yours will be the finest.'],
+];
 for (let i=0;i<14;i++){ const l=LANDMARKS[i%LANDMARKS.length];
-  npcs.push({x:l.x+(rnd()-.5)*300,y:l.y+(rnd()-.5)*220,ph:rnd()*6.28,home:l,c:['#c96f4a','#5b8e7d','#bc4b51','#4a6fa5','#e0b458'][i%5]}); }
+  npcs.push({x:l.x+(rnd()-.5)*300,y:l.y+(rnd()-.5)*220,ph:rnd()*6.28,home:l,
+    name:VILLAGERS[i][0], line:VILLAGERS[i][1],
+    c:['#c96f4a','#5b8e7d','#bc4b51','#4a6fa5','#e0b458'][i%5]}); }
 for (let i=0;i<90;i++) fireflies.push({x:rnd()*WORLD.w,y:rnd()*WORLD.h,ph:rnd()*6.28});
+// 24 wish-stars scattered along roads and meadows — a collectible detour chain
+const wishStars=[];
+for (let i=0;i<24;i++){ const r=ROADS[i%ROADS.length], p=r[i%r.length];
+  wishStars.push({x:p[0]+(rnd()-.5)*520, y:p[1]+(rnd()-.5)*420, ph:rnd()*6.28, got:false}); }
+// 3 plank bridges where the roads meet the river
+const BRIDGES=[[1180,1210],[2050,1420],[2680,1560]];
+const petals=[], dust=[], bursts=[], skyLanterns=[];
+for (let i=0;i<60;i++) petals.push({x:rnd()*W, y:rnd()*H, ph:rnd()*6.28, s:3+rnd()*5});
 
 // ---------- state ----------
 const S = {
   mode: shot ? 'play' : 'title', t: 0, dayT: 0.32, // 0 dawn .. 1 night
   px: 760, py: 1620, dir: 1, walkPh: 0, moving:false,
   inCart:false, cartX: 860, cartY: 1560, cartA: -0.4, speed: 0,
-  quest: 0, lanterns: 0, delivered: [], firefliesGot: 0,
-  msg: '', msgT: 0, camX: 760, camY: 1500, keys:{}, done:false,
+  quest: 0, lanterns: 0, delivered: [], firefliesGot: 0, starsGot: 0,
+  msg: '', msgT: 0, camX: 760, camY: 1500, keys:{}, done:false, bubble:null,
 };
 if (shot==='start'){ S.mode='title'; }
-if (shot==='play'){ S.px=1420; S.py=900; S.quest=1; S.lanterns=5; S.dayT=.38; }
-if (shot==='drive'){ S.inCart=true; S.px=S.cartX=1980; S.py=S.cartY=1010; S.cartA=-.55; S.quest=2; S.lanterns=4; S.delivered=['windmill']; S.dayT=.55; }
+if (shot==='play'){ S.px=1420; S.py=900; S.quest=1; S.lanterns=5; S.dayT=.38; S.starsGot=3;
+  S.bubble={name:'Miller Bram', text:'Mind the sails! They turn faster when the wind smells of festival.', x:1560, y:830, t:99}; }
+if (shot==='drive'){ S.inCart=true; S.px=S.cartX=1980; S.py=S.cartY=1010; S.cartA=-.55; S.quest=2; S.lanterns=4; S.delivered=['windmill']; S.dayT=.55; S.starsGot=7; S.firefliesGot=4;
+  S.msg='Lantern hung at Wheatwind Mill. 4 to go — follow the gold route.'; S.msgT=99; }
 S.camX=S.px; S.camY=S.py;
-if (shot==='dusk'){ S.px=2620; S.py=1980; S.quest=5; S.lanterns=1; S.delivered=['windmill','lighthouse','shrine','market']; S.dayT=.86; }
+if (shot==='dusk'||shot==='festival'){ S.px=2560; S.py=2030; S.quest=6; S.lanterns=0;
+  S.delivered=['windmill','lighthouse','shrine','market','observatory']; S.dayT=.9; S.done=true;
+  S.starsGot=17; S.firefliesGot=23;
+  for (let i=0;i<26;i++) skyLanterns.push({x:1850+rnd()*1400, y:1350+rnd()*850, ph:rnd()*6.28, s:.42+rnd()*.45}); }
 if (shot){ S.camX=S.px; S.camY=S.py; }
 
 addEventListener('keydown', e=>{ S.keys[e.key.toLowerCase()]=true;
@@ -85,16 +118,28 @@ function interact(){
   const nearCart = Math.hypot(S.px-S.cartX,S.py-S.cartY)<70;
   if (!S.inCart && nearCart){ S.inCart=true; say('You climb into the lantern-cart. W/S drive, A/D steer, E step down.'); tone(392); return; }
   if (S.inCart){ S.inCart=false; S.px=S.cartX+40; S.py=S.cartY+30; say('On foot again. The cart waits where you left it.'); return; }
-  const o=objective(); if (!o) return;
-  if (Math.hypot(S.px-o.x,S.py-o.y)<130){
+  const o=objective();
+  if (o && Math.hypot(S.px-o.x,S.py-o.y)<130){
     if (S.quest===0){ S.lanterns=5; S.quest=1; say('Elder Wen hands you five paper lanterns. "Before dark, child."'); }
-    else { S.delivered.push(o.id); S.lanterns--; S.quest++;
+    else { S.delivered.push(o.id); S.lanterns--; S.quest++; spawnBurst(o.x,o.y-70);
       say(S.quest>=LANDMARKS.length ? 'Every landmark glows. The festival can begin!' :
           `Lantern hung at ${o.name}. ${S.lanterns} to go — follow the gold route.`);
-      if (S.quest>=LANDMARKS.length){ S.done=true; S.dayT=Math.max(S.dayT,.9);} }
+      if (S.quest>=LANDMARKS.length){ S.done=true; S.dayT=Math.max(S.dayT,.9); releaseSkyLanterns(60);} }
     tone(784,.35); setTimeout(()=>tone(1046,.4),140);
+    return;
   }
+  talkToVillager();
 }
+function talkToVillager(){
+  let best=null, bd=110;
+  for (const n of npcs){ const d=Math.hypot(S.px-n.x,S.py-n.y); if (d<bd){ bd=d; best=n; } }
+  if (best){ S.bubble={name:best.name, text:best.line, x:best.x, y:best.y, t:6}; tone(659,.15); }
+  else say('No one near. Villagers gather by the landmarks — press E to chat.');
+}
+function spawnBurst(x,y){ for (let i=0;i<26;i++){ const a=rnd()*6.28, v=40+rnd()*130;
+  bursts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-40,t:0}); } }
+function releaseSkyLanterns(n){ for (let i=0;i<n;i++)
+  skyLanterns.push({x:S.px+(rnd()-.5)*1500, y:S.py+200+rnd()*500, ph:rnd()*6.28, s:.6+rnd()*.9}); }
 
 function update(dt){
   S.t+=dt; if (S.msgT>0) S.msgT-=dt;
@@ -119,9 +164,21 @@ function update(dt){
       if (dx) S.dir=Math.sign(dx); S.walkPh+=dt*11*run; }
   }
   for (const n of npcs){ n.x=n.home.x+Math.sin(S.t*.14+n.ph)*150; n.y=n.home.y+Math.cos(S.t*.11+n.ph)*95; }
-  for (const f of fireflies){ if (Math.hypot(f.x-S.px,f.y-S.py)<36 && S.dayT>.55){ f.x=-999; S.firefliesGot++; tone(1318,.12);} }
+  if (S.bubble){ S.bubble.t-=dt; if (S.bubble.t<=0) S.bubble=null; }
+  collectWishStars(); collectFireflies();
+  if (S.inCart && Math.abs(S.speed)>90 && rnd()<.6)
+    dust.push({x:S.cartX-Math.cos(S.cartA)*46, y:S.cartY-Math.sin(S.cartA)*46+14, t:0});
+  for (let i=dust.length-1;i>=0;i--){ dust[i].t+=dt; if (dust[i].t>.8) dust.splice(i,1); }
+  for (let i=bursts.length-1;i>=0;i--){ const b=bursts[i]; b.t+=dt; b.x+=b.vx*dt; b.y+=b.vy*dt; b.vy+=90*dt;
+    if (b.t>1.1) bursts.splice(i,1); }
+  for (const l of skyLanterns){ l.y-=dt*26*l.s; l.x+=Math.sin(S.t*.7+l.ph)*dt*14; }
   S.camX += (S.px-S.camX)*Math.min(1,dt*4); S.camY += (S.py-S.camY)*Math.min(1,dt*4);
 }
+function collectWishStars(){ for (const s of wishStars){
+  if (!s.got && Math.hypot(s.x-S.px,s.y-S.py)<42){ s.got=true; S.starsGot++; spawnBurst(s.x,s.y);
+    say(`Wish-star gathered! ${S.starsGot}/24 — the meadow keeps your wish.`); tone(1568,.18); } } }
+function collectFireflies(){ for (const f of fireflies){
+  if (Math.hypot(f.x-S.px,f.y-S.py)<36 && S.dayT>.55){ f.x=-999; S.firefliesGot++; tone(1318,.12);} } }
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp=(a,b,t)=>a+(b-a)*t;
 function mix(c1,c2,t){ const p=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16));
@@ -147,6 +204,7 @@ function draw(){
   river.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.stroke();
   ctx.strokeStyle='rgba(255,255,255,.35)'; ctx.lineWidth=6; ctx.stroke();
   ctx.fillStyle='#5d94b8'; ctx.beginPath(); ctx.ellipse(3050,700,330,210,.4,0,6.29); ctx.fill();
+  for (const b of BRIDGES) drawBridge(b[0],b[1]);
   // roads
   for (const r of ROADS){ ctx.strokeStyle='#c9a86a'; ctx.lineWidth=30; ctx.beginPath();
     r.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.stroke();
@@ -169,6 +227,8 @@ function draw(){
   ents.push({y:S.cartY+10,f:drawCart});
   if (!S.inCart) ents.push({y:S.py,f:()=>drawPerson(S.px,S.py,'#31556e',S.moving?Math.sin(S.walkPh):0,S.dir,true)});
   ents.sort((a,b)=>a.y-b.y).forEach(e=>e.f());
+  drawWishStars(); drawCartDust(); drawBursts();
+  if (S.bubble) drawSpeechBubble(S.bubble);
   // fireflies + lantern glow at night
   if (S.dayT>.5){ for (const f of fireflies){ if (f.x<0) continue;
       const a=.35+.65*Math.abs(Math.sin(S.t*2+f.ph));
@@ -176,6 +236,7 @@ function draw(){
       ctx.arc(f.x+Math.sin(S.t+f.ph)*22,f.y+Math.cos(S.t*1.3+f.ph)*16,3.2,0,6.29); ctx.fill(); } }
   ctx.restore();
   if (sky.dark>0){ ctx.fillStyle=`rgba(16,24,54,${sky.dark})`; ctx.fillRect(0,0,W,H); }
+  drawSkyLanterns(); drawDriftingPetals();
   if (S.dayT>.55){ // warm lantern light around player
     const g=ctx.createRadialGradient(W/2,H/2,40,W/2,H/2,340);
     g.addColorStop(0,'rgba(255,190,90,.30)'); g.addColorStop(1,'rgba(255,190,90,0)');
@@ -236,6 +297,7 @@ function drawLandmark(l){ const lit=S.delivered.includes(l.id);
     ctx.fillStyle='#6b4a2f'; ctx.fillRect(l.x-40,l.y-72,7,72); ctx.fillRect(l.x+33,l.y-72,7,72);
     ctx.fillStyle='#a6503c'; ctx.beginPath(); ctx.moveTo(l.x-52,l.y-70); ctx.lineTo(l.x,l.y-104); ctx.lineTo(l.x+52,l.y-70); ctx.closePath(); ctx.fill();
     drawPerson(l.x+66,l.y+16,'#7a4a6e',0,-1); }
+  if (lit) drawFestivalBunting(l);
   if (lit || (l.id==='village'&&S.quest>0)) drawLantern(l.x+52,l.y-64);
 }
 function drawLantern(x,y){ const g=ctx.createRadialGradient(x,y,2,x,y,54);
@@ -270,6 +332,61 @@ function drawCart(){ ctx.save(); ctx.translate(S.cartX,S.cartY); ctx.rotate(S.ca
 function roundRect(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y);
   ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
 
+function drawBridge(x,y){ ctx.save(); ctx.translate(x,y); ctx.rotate(.5);
+  ctx.fillStyle='#8a6a48'; roundRect(-78,-27,156,54,8); ctx.fill();
+  ctx.fillStyle='#a8845c'; for (let i=-3;i<=3;i++) ctx.fillRect(i*21-8,-25,16,50);
+  ctx.strokeStyle='#6b4a2f'; ctx.lineWidth=5;
+  ctx.beginPath(); ctx.moveTo(-78,-27); ctx.lineTo(78,-27); ctx.moveTo(-78,27); ctx.lineTo(78,27); ctx.stroke();
+  ctx.fillStyle='#6b4a2f'; for (const px of [-70,-24,24,70]){ ctx.fillRect(px-4,-38,8,16); ctx.fillRect(px-4,22,8,16); }
+  ctx.restore(); drawLantern(x-58,y-44); drawLantern(x+58,y+24); }
+function drawWishStars(){ for (const s of wishStars){ if (s.got) continue;
+    const bobY=s.y-16+Math.sin(S.t*2.4+s.ph)*6;
+    const g=ctx.createRadialGradient(s.x,bobY,2,s.x,bobY,42);
+    g.addColorStop(0,'rgba(255,225,130,.8)'); g.addColorStop(1,'rgba(255,225,130,0)');
+    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(s.x,bobY,42,0,6.29); ctx.fill();
+    ctx.fillStyle='#ffe98a'; ctx.beginPath();
+    for (let i=0;i<10;i++){ const a=-Math.PI/2+i*Math.PI/5, r=i%2?7:16;
+      const px=s.x+Math.cos(a)*r, py=bobY+Math.sin(a)*r; i?ctx.lineTo(px,py):ctx.moveTo(px,py); }
+    ctx.closePath(); ctx.fill(); ctx.strokeStyle='#c9962e'; ctx.lineWidth=1.6; ctx.stroke(); } }
+function drawFestivalBunting(l){ // string of mini-lanterns strung up once lit
+  ctx.strokeStyle='rgba(90,64,40,.9)'; ctx.lineWidth=3;
+  for (const dir of [-1,1]){ ctx.beginPath(); ctx.moveTo(l.x,l.y-120);
+    ctx.quadraticCurveTo(l.x+dir*80,l.y-72,l.x+dir*158,l.y-104); ctx.stroke();
+    for (let i=1;i<=5;i++){ const t=i/6, x=lerp(l.x,l.x+dir*158,t),
+        y=lerp(l.y-120,l.y-104,t)+Math.sin(t*Math.PI)*34;
+      ctx.fillStyle=['#ffb84d','#e88ca0','#7fb069','#8ea7d6','#f2d16b'][i-1];
+      ctx.beginPath(); ctx.ellipse(x,y+9,8,10.5,0,0,6.29); ctx.fill(); } } }
+function drawSpeechBubble(b){ ctx.font='600 16px Georgia';
+  const lines=[]; let line='';
+  for (const w of b.text.split(' ')){ if (ctx.measureText(line+' '+w).width>300){ lines.push(line); line=w; } else line=line?line+' '+w:w; }
+  lines.push(line);
+  const w=Math.max(...lines.map(l=>ctx.measureText(l).width),ctx.measureText(b.name).width)+30;
+  const h=34+lines.length*21, x=b.x-w/2, y=b.y-96-h;
+  ctx.fillStyle='rgba(255,248,230,.96)'; roundRect(x,y,w,h,12); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(b.x-9,y+h-2); ctx.lineTo(b.x+9,y+h-2); ctx.lineTo(b.x,y+h+16); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle='#c9962e'; ctx.lineWidth=2; roundRect(x,y,w,h,12); ctx.stroke();
+  ctx.textAlign='left'; ctx.fillStyle='#a6503c'; ctx.font='bold 15px Georgia'; ctx.fillText(b.name,x+15,y+23);
+  ctx.fillStyle='#3c3428'; ctx.font='600 16px Georgia';
+  lines.forEach((l,i)=>ctx.fillText(l,x+15,y+47+i*21)); }
+function drawCartDust(){ for (const d of dust){
+  ctx.fillStyle=`rgba(210,190,150,${.35*(1-d.t/.8)})`;
+  ctx.beginPath(); ctx.arc(d.x,d.y,8+d.t*22,0,6.29); ctx.fill(); } }
+function drawBursts(){ for (const b of bursts){
+  ctx.fillStyle=`rgba(255,214,110,${1-b.t/1.1})`;
+  ctx.beginPath(); ctx.arc(b.x,b.y,3.4,0,6.29); ctx.fill(); } }
+function drawSkyLanterns(){ const cx=S.camX-W/2, cy=S.camY-H/2;
+  for (const l of skyLanterns){ const x=l.x-cx, y=l.y-cy; if (x<-60||x>W+60||y<-80||y>H+60) continue;
+    const g=ctx.createRadialGradient(x,y,2,x,y,58*l.s);
+    g.addColorStop(0,'rgba(255,205,100,.75)'); g.addColorStop(1,'rgba(255,205,100,0)');
+    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,58*l.s,0,6.29); ctx.fill();
+    ctx.fillStyle='#ffb84d'; ctx.beginPath(); ctx.ellipse(x,y,14*l.s,18*l.s,0,0,6.29); ctx.fill();
+    ctx.strokeStyle='#c46a1e'; ctx.lineWidth=1.6; ctx.stroke();
+    ctx.fillStyle='#8a4a12'; ctx.fillRect(x-7*l.s,y+16*l.s,14*l.s,4); } }
+function drawDriftingPetals(){ for (const p of petals){
+    const x=(p.x+S.t*22+p.ph*40)%(W+40)-20, y=(p.y+Math.sin(S.t*.8+p.ph)*26+S.t*7)%(H+30);
+    ctx.save(); ctx.translate(x,y); ctx.rotate(S.t+p.ph);
+    ctx.fillStyle=S.dayT>.6?'rgba(255,220,150,.5)':'rgba(255,205,215,.65)';
+    ctx.beginPath(); ctx.ellipse(0,0,p.s,p.s*.55,0,0,6.29); ctx.fill(); ctx.restore(); } }
 function drawHUD(o){
   // quest card
   ctx.fillStyle='rgba(18,28,34,.78)'; roundRect(22,20,470,104,14); ctx.fill();
@@ -279,7 +396,7 @@ function drawHUD(o){
   ctx.fillStyle='#fff6df'; ctx.font='600 21px Georgia';
   ctx.fillText(o?o.task:'Every landmark is lit. Wander the vale!',42,80);
   ctx.font='16px Georgia'; ctx.fillStyle='#cfd8ce';
-  ctx.fillText(`Lanterns in hand: ${S.lanterns}   Lit: ${S.delivered.length}/5   Fireflies: ${S.firefliesGot}`,42,106);
+  ctx.fillText(`Lanterns: ${S.lanterns}   Lit: ${S.delivered.length}/5   ★ Wish-stars: ${S.starsGot}/24   Fireflies: ${S.firefliesGot}`,42,106);
   // clock
   const hrs=15+S.dayT*7, hh=Math.floor(hrs), mm=Math.floor((hrs-hh)*60);
   ctx.fillStyle='rgba(18,28,34,.78)'; roundRect(22,138,150,42,11); ctx.fill();
@@ -288,7 +405,7 @@ function drawHUD(o){
   // controls
   ctx.fillStyle='rgba(18,28,34,.66)'; roundRect(22,H-56,560,38,10); ctx.fill();
   ctx.fillStyle='#e8e2d0'; ctx.font='16px Georgia';
-  ctx.fillText(S.inCart?'W/S drive · A/D steer · E step down':'WASD walk · Shift run · E talk / cart · M map',40,H-31);
+  ctx.fillText(S.inCart?'W/S drive · A/D steer · E step down':'WASD walk · Shift run · E chat / hang lantern / cart · M map',40,H-31);
   // message toast
   if (S.msgT>0 && S.msg){ ctx.font='600 19px Georgia';
     const w=ctx.measureText(S.msg).width+44;
@@ -361,7 +478,8 @@ function drawTitle(){
   ctx.fillStyle='#4a3200'; ctx.font='bold 25px Georgia';
   ctx.fillText('▶  Press Enter to begin',W/2,503);
   ctx.fillStyle='#e8e2d0'; ctx.font='18px Georgia';
-  ctx.fillText('WASD walk · Shift run · E talk & cart · M map · catch fireflies at dusk',W/2,572);
+  ctx.fillText('14 villagers to chat with · 24 wish-stars · 3 bridges · sky-lantern finale',W/2,572);
+  ctx.fillText('WASD walk · Shift run · E chat & cart · M map · catch fireflies at dusk',W/2,602);
   ctx.textAlign='left';
   drawMinimap(objective());
 }

@@ -12,7 +12,10 @@ Star Observatory. A gold route on the minimap (and the full map, `M`) always
 points at the next landmark; roads suit the cart, meadows suit your feet.
 Villagers wander their home landmarks, the mill sails turn, the lighthouse
 sweeps its beam at dusk, and fireflies come out as the afternoon clock runs
-toward festival night.
+toward festival night. Chat with 14 named villagers (E), gather 24 wish-stars
+scattered along the roads, cross 3 plank bridges over the river, watch each
+lit landmark string up its festival bunting — and when the fifth lantern is
+hung, sixty sky lanterns rise over the vale.
 
 ## Play
 
