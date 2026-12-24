@@ -13,7 +13,10 @@ Gullrest Light, Pine Shrine, River Market, Star Observatory — before it takes
 your flame. In the dark you slow and your flame drains, but wish-stars count
 double; wind gusts shove you east; the minimap tracks the front live. Chat
 with 14 named villagers (E), gather 24 wish-stars and 90 fireflies, cross 3
-plank bridges, and when the fifth lantern is hung, sixty sky lanterns rise
+plank bridges, and follow Ember the fox — she trots at your heel and sniffs
+out the nearest wish-star with a dotted scent trail. The vale itself is
+patchwork fields, grassy hills, river cliffs, a waterfall and a snow-capped
+mountain wall along the north, and when the fifth lantern is hung, sixty sky lanterns rise
 over the vale and you get an S-grade score receipt.
 
 ## Play
