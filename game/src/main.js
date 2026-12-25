@@ -9,6 +9,7 @@
 // (audio.js) and a zooming camera that frames the distance.
 import { makeTerrain, drawFields, drawHills, drawMountains, drawCliffs, drawWaterfall } from './terrain.js';
 import { tone, chime, setWind } from './audio.js';
+import { FAVORS, makeFavorState, favorProgress, favorComplete } from './quests.js';
 const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
 const W = 1280, H = 720;
 const params = new URLSearchParams(location.search);
@@ -46,6 +47,7 @@ const river = []; for (let i=0;i<=40;i++){ const t=i/40; river.push([300+2900*t,
 const trees=[], houses=[], rocks=[], flowers=[], npcs=[], fireflies=[];
 for (let i=0;i<520;i++){ const x=rnd()*WORLD.w, y=rnd()*WORLD.h;
   if (LANDMARKS.some(l=>Math.hypot(l.x-x,l.y-y)<230)) continue;
+  if (Math.hypot(1420-x,1060-y)<170||Math.hypot(1420-x,900-y)<150) continue; // keep hero clearings readable
   trees.push({x,y,s:.5+rnd()*.55,hue:rnd()}); }
 for (let i=0;i<26;i++){ const a=rnd()*6.28, r=90+rnd()*260;
   houses.push({x:760+Math.cos(a)*r, y:1500+Math.sin(a)*r*.7, w:64+rnd()*40, hue:rnd()}); }
@@ -91,17 +93,19 @@ const S = {
   inCart:false, cartX: 860, cartY: 1560, cartA: -0.4, speed: 0,
   quest: 0, lanterns: 0, delivered: [], firefliesGot: 0, starsGot: 0,
   msg: '', msgT: 0, camX: 760, camY: 1500, keys:{}, done:false, bubble:null,
-  flame: 100, caught: 0, vx: 0, vy: 0, gustT: 14, gust: 0, warnT: 0, startT: 0, zoom: 1,
+  flame: 100, caught: 0, vx: 0, vy: 0, gustT: 14, gust: 0, warnT: 0, startT: 0, zoom: 1, fav: makeFavorState(),
 };
 if (shot==='start'){ S.mode='title'; S.dayT=.52; S.delivered=['windmill','shrine']; S.quest=2; S.lanterns=3; }
 if (shot==='cover'){ // cover = real gameplay, wide: cart, fox, mill, river, front, map, task
-  S.inCart=true; S.px=S.cartX=1460; S.py=S.cartY=1010; S.cartA=-.62; S.speed=360;
+  S.inCart=true; S.px=S.cartX=1420; S.py=S.cartY=1060; S.cartA=-.62; S.speed=360;
   S.quest=2; S.lanterns=4; S.delivered=['windmill']; S.dayT=.50; S.starsGot=9; S.firefliesGot=6;
-  S.flame=78; S.zoom=.78; fox.x=1368; fox.y=1086;
-  S.msg='The dusk front is coming — only lit landmarks hold it back!'; S.msgT=99; }
+  S.flame=78; S.zoom=.84; fox.x=1318; fox.y=1146;
+  S.msg='The dusk front is coming — only lit landmarks hold it back!'; S.msgT=99;
+  S.fav.active='jar'; S.fav.base={fireflies:1}; S.fav.done=['plums']; S.fav.upgrades={swiftCart:true}; }
 if (shot==='play'){ S.px=1420; S.py=900; S.quest=2; S.lanterns=4; S.dayT=.5; S.starsGot=9; S.firefliesGot=6;
   S.delivered=['windmill'];
-  S.bubble={name:'Miller Bram', text:'See that? My lit mill holds the night back. Rest in the dome!', x:1560, y:830, t:99}; }
+  S.bubble={name:'Miller Bram', text:'See that? My lit mill holds the night back. Rest in the dome!', x:1560, y:830, t:99};
+  S.fav.active='stars'; S.fav.base={stars:4}; S.fav.done=['jar','plums']; S.fav.upgrades={flameGuard:true,swiftCart:true}; }
 if (shot==='drive'){ S.inCart=true; S.px=S.cartX=1980; S.py=S.cartY=1010; S.cartA=-.55; S.speed=390; S.quest=2; S.lanterns=4; S.delivered=['windmill']; S.dayT=.58; S.starsGot=7; S.firefliesGot=4; S.flame=62;
   S.msg='The dusk front is 40 m behind you — drive!'; S.msgT=99; }
 S.camX=S.px; S.camY=S.py;
@@ -144,7 +148,13 @@ function interact(){
 function talkToVillager(){
   let best=null, bd=110;
   for (const n of npcs){ const d=Math.hypot(S.px-n.x,S.py-n.y); if (d<bd){ bd=d; best=n; } }
-  if (best){ S.bubble={name:best.name, text:best.line, x:best.x, y:best.y, t:6}; tone(659,.15); }
+  if (best){ const fav=FAVORS.find(f=>f.giver===best.name && !S.fav.done.includes(f.id));
+    if (fav && S.fav.active!==fav.id){ S.fav.active=fav.id;
+      S.fav.base={fireflies:S.firefliesGot, stars:S.starsGot};
+      S.bubble={name:best.name, text:`Favor — ${fav.name}: ${fav.ask}`, x:best.x, y:best.y, t:7};
+      say(`New favor: ${fav.name} (reward: ${fav.rewardName})`); }
+    else S.bubble={name:best.name, text:best.line, x:best.x, y:best.y, t:6};
+    tone(659,.15); }
   else say('No one near. Villagers gather by the landmarks — press E to chat.');
 }
 function spawnBurst(x,y){ for (let i=0;i<26;i++){ const a=rnd()*6.28, v=40+rnd()*130;
@@ -153,17 +163,22 @@ function releaseSkyLanterns(n){ for (let i=0;i<n;i++)
   skyLanterns.push({x:S.px+(rnd()-.5)*1500, y:S.py+200+rnd()*500, ph:rnd()*6.28, s:.6+rnd()*.9}); }
 
 function frontX(){ return -520 + Math.max(0,(S.dayT-.18)/.77)*4320; }
-function inDome(x,y){ return LANDMARKS.some(l=>(S.delivered.includes(l.id)||(l.id==='village'&&S.quest>0)) && Math.hypot(x-l.x,y-l.y)<400); }
+function inDome(x,y){ return LANDMARKS.some(l=>(S.delivered.includes(l.id)||(l.id==='village'&&S.quest>0)) && Math.hypot(x-l.x,y-l.y)<(S.fav.upgrades.brightDome?530:400)); }
 function inDark(){ return !S.done && S.px < frontX() && !inDome(S.px,S.py); }
+function checkFavor(){ const fav=FAVORS.find(f=>f.id===S.fav.active); if (!fav) return;
+  if (favorComplete(fav,S)){ S.fav.done.push(fav.id); S.fav.active=null;
+    if (fav.reward==='score') S.fav.bonus+=400; else S.fav.upgrades[fav.reward]=true;
+    spawnBurst(S.px,S.py-60); chime([1046,1318,1568]);
+    say(`Favor done: ${fav.name}! ${fav.rewardName}`); } }
 function score(){ const timeBonus=S.done?Math.max(0,Math.round((1-S.dayT)*3000)):0;
-  return S.delivered.length*1000 + S.starsGot*60 + S.firefliesGot*25 - S.caught*350 + timeBonus; }
+  return S.delivered.length*1000 + S.starsGot*60 + S.firefliesGot*25 - S.caught*350 + timeBonus + S.fav.bonus + S.fav.done.length*150; }
 function grade(){ const v=score(); return v>=8200?'S':v>=6800?'A':v>=5200?'B':v>=3600?'C':'D'; }
 function update(dt){
   S.t+=dt; if (S.msgT>0) S.msgT-=dt;
   if (S.mode!=='play') return;
   if (!shot) S.dayT=Math.min(1, S.dayT + dt/780); // afternoon into night; the front rides this clock
   const dark=inDark();
-  if (dark){ S.flame-=13*dt; S.warnT-=dt;
+  if (dark){ S.flame-=(S.fav.upgrades.flameGuard?6.5:13)*dt; S.warnT-=dt;
     if (S.warnT<=0){ S.warnT=2.2; tone(196,.3); }
     if (S.flame<=0){ S.caught++; S.flame=100;
       const safe=LANDMARKS.filter(l=>S.delivered.includes(l.id)||l.id==='village')
@@ -177,7 +192,7 @@ function update(dt){
     S.px=clamp(S.px+push,40,WORLD.w-40); if (S.inCart) S.cartX=S.px; }
   const k=S.keys, run=k['shift']?1.7:1;
   if (S.inCart){
-    if (k['w']||k['arrowup']) S.speed=Math.min(dark?270:460,S.speed+300*dt);
+    if (k['w']||k['arrowup']) S.speed=Math.min(dark?270:(S.fav.upgrades.swiftCart?545:460),S.speed+300*dt);
     else if (k['s']||k['arrowdown']) S.speed=Math.max(-120,S.speed-320*dt);
     else S.speed*=Math.pow(.4,dt);
     if (k['a']||k['arrowleft']) S.cartA-=1.9*dt*Math.sign(S.speed||1);
@@ -198,7 +213,7 @@ function update(dt){
   for (const n of npcs){ n.x=n.home.x+Math.sin(S.t*.14+n.ph)*150; n.y=n.home.y+Math.cos(S.t*.11+n.ph)*95; }
   updateFox(dt); setWind(S.gust>0);
   if (S.bubble){ S.bubble.t-=dt; if (S.bubble.t<=0) S.bubble=null; }
-  collectWishStars(); collectFireflies();
+  collectWishStars(); collectFireflies(); checkFavor();
   if (S.inCart && Math.abs(S.speed)>90 && rnd()<.6)
     dust.push({x:S.cartX-Math.cos(S.cartA)*46, y:S.cartY-Math.sin(S.cartA)*46+14, t:0});
   for (let i=dust.length-1;i>=0;i--){ dust[i].t+=dt; if (dust[i].t>.8) dust.splice(i,1); }
@@ -212,7 +227,7 @@ function updateFox(dt){
   if (d>26){ const sp=Math.min(430,120+d*1.6);
     fox.x+=(tx-fox.x)/d*sp*dt; fox.y+=(ty-fox.y)/d*sp*dt; fox.ph+=dt*13; }
   // sniff: point at the nearest ungathered wish-star within scent range
-  fox.sniff=null; let bd=620;
+  fox.sniff=null; let bd=S.fav.upgrades.starMagnet?980:620;
   for (const s of wishStars){ if (s.got) continue;
     const dd=Math.hypot(s.x-fox.x,s.y-fox.y); if (dd<bd){ bd=dd; fox.sniff=s; } }
 }
@@ -247,7 +262,7 @@ function drawFox(){
     ctx.fillText('Ember smells a wish-star!', fox.x, fox.y-52); }
 }
 function collectWishStars(){ for (const s of wishStars){
-  if (!s.got && Math.hypot(s.x-S.px,s.y-S.py)<42){ s.got=true; const dbl=inDark()?2:1;
+  if (!s.got && Math.hypot(s.x-S.px,s.y-S.py)<(S.fav.upgrades.starMagnet?96:42)){ s.got=true; const dbl=inDark()?2:1;
     S.starsGot=Math.min(24,S.starsGot+dbl); spawnBurst(s.x,s.y);
     say(dbl>1?`Wish-star in the dark counts double! ${S.starsGot}/24`:`Wish-star gathered! ${S.starsGot}/24 — the meadow keeps your wish.`); tone(1568,.18); } } }
 function collectFireflies(){ for (const f of fireflies){
@@ -270,6 +285,10 @@ function draw(){
   const view={x:cx,y:cy,w:W/z,h:H/z};
   ctx.save(); ctx.translate(W/2,H/2); ctx.scale(z,z); ctx.translate(-S.camX,-S.camY);
   drawFields(ctx,terrain,view); drawHills(ctx,terrain,view);
+  for (let i=0;i<9;i++){ // cloud shadows drift at parallax speed over the vale
+    const px=((i*613+S.t*26)%(WORLD.w+900))-450, py=(i*431)%WORLD.h;
+    ctx.fillStyle='rgba(30,48,66,.13)'; ctx.beginPath();
+    ctx.ellipse(px,py,300,105,.3,0,6.29); ctx.ellipse(px+170,py+36,200,80,.3,0,6.29); ctx.fill(); }
   drawMountains(ctx,terrain,view,sky.dark);
   // meadow patches
   for (let i=0;i<70;i++){ const x=(i*977)%WORLD.w, y=(i*613)%WORLD.h;
@@ -320,8 +339,29 @@ function draw(){
     const g=ctx.createRadialGradient(W/2,H/2,40,W/2,H/2,340);
     g.addColorStop(0,'rgba(255,190,90,.30)'); g.addColorStop(1,'rgba(255,190,90,0)');
     ctx.fillStyle=g; ctx.fillRect(0,0,W,H); }
+  drawHorizon(); drawForegroundCanopy();
   if (S.mode==='title') drawTitle(); else drawHUD(o);
 }
+function drawHorizon(){ // distant peaks strip, parallax against the camera
+  if (S.camY>1550) return;
+  const a=Math.max(0,Math.min(.8,(1550-S.camY)/800));
+  ctx.save(); ctx.globalAlpha=a;
+  for (const [par,base,col] of [[.18,118,'rgba(110,128,168,.55)'],[.34,150,'rgba(74,96,128,.75)']]){
+    ctx.fillStyle=col; ctx.beginPath(); ctx.moveTo(0,base);
+    for (let x=0;x<=W;x+=40){ const wx=x+S.camX*par;
+      ctx.lineTo(x, base-46-Math.abs(Math.sin(wx*.004+par*9))*74-Math.abs(Math.sin(wx*.011))*26); }
+    ctx.lineTo(W,base); ctx.closePath(); ctx.fill(); }
+  ctx.fillStyle='rgba(250,252,255,.8)';
+  for (let x=20;x<W;x+=160){ const wx=x+S.camX*.34, y=150-46-Math.abs(Math.sin(wx*.004+3.06))*74-Math.abs(Math.sin(wx*.011))*26;
+    ctx.beginPath(); ctx.moveTo(x-16,y+17); ctx.lineTo(x,y); ctx.lineTo(x+16,y+17); ctx.lineTo(x+5,y+11); ctx.lineTo(x-4,y+19); ctx.closePath(); ctx.fill(); }
+  ctx.restore(); }
+function drawForegroundCanopy(){ // near leaves frame the shot, slowest parallax
+  ctx.save();
+  for (const [cx0,flip] of [[-30,1],[W+30,-1]]){
+    for (let i=0;i<16;i++){ const x=cx0+flip*((i*47)%190), y=H-((i*61)%170)+30;
+      ctx.fillStyle=i%3?'rgba(24,52,34,.5)':'rgba(46,84,44,.55)';
+      ctx.beginPath(); ctx.ellipse(x,y,58,30,flip*.6,0,6.29); ctx.fill(); } }
+  ctx.restore(); }
 function drawDuskFront(){
   const z=S.zoom, fx=W/2+(frontX()-S.camX)*z, cy=S.camY-H/2/z;
   if (fx>-80){ // the wall of night, wavy edge, stars inside
@@ -421,14 +461,23 @@ function drawPerson(x,y,color,ph,dir,hero){
   ctx.fillStyle=color; roundRect(x-13,y-46-bob,26,34,9); ctx.fill();
   ctx.fillStyle='#f0c297'; ctx.beginPath(); ctx.arc(x,y-56-bob,11,0,6.29); ctx.fill();
   ctx.fillStyle=hero?'#e8a04c':'#4a3a30'; ctx.beginPath(); ctx.arc(x,y-60-bob,11.5,Math.PI,0); ctx.fill();
-  if (hero){ ctx.fillRect(x-16,y-62-bob,32,5); // straw hat brim
-    if (S.lanterns>0) drawLantern(x+dir*24,y-34-bob); }
+  if (hero){ ctx.fillRect(x-17,y-62-bob,34,5); // straw hat brim
+    ctx.fillStyle='#c94f42'; roundRect(x-12,y-50-bob,24,8,4); ctx.fill(); // red scarf
+    ctx.strokeStyle='#6b4a2f'; ctx.lineWidth=3.5; // lantern pole over the shoulder
+    ctx.beginPath(); ctx.moveTo(x-dir*8,y-44-bob); ctx.lineTo(x+dir*30,y-72-bob); ctx.stroke();
+    if (S.lanterns>0) drawLantern(x+dir*30,y-52-bob); }
 }
 function drawCart(){ ctx.save(); ctx.translate(S.cartX,S.cartY); ctx.rotate(S.cartA);
   shadow(0,16,52);
   ctx.fillStyle='#8a5a3c'; roundRect(-46,-26,92,52,10); ctx.fill();
   ctx.fillStyle='#a8744c'; roundRect(-40,-20,80,40,8); ctx.fill();
   ctx.fillStyle='#5d94b8'; roundRect(18,-18,24,36,7); ctx.fill(); // driver bench side
+  ctx.fillStyle='#c96f4a'; ctx.beginPath(); // striped festival canopy
+  ctx.moveTo(-44,-24); ctx.quadraticCurveTo(0,-58,44,-24); ctx.lineTo(36,-16);
+  ctx.quadraticCurveTo(0,-42,-36,-16); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#f2e3c2'; for (let i=-3;i<=3;i+=2) ctx.fillRect(i*11-4,-46+Math.abs(i)*3,8,22);
+  for (let i=0;i<5;i++){ ctx.fillStyle=['#ffb84d','#e88ca0','#7fb069','#8ea7d6','#f2d16b'][i];
+    ctx.beginPath(); ctx.ellipse(-36+i*18,-13,5.5,7,0,0,6.29); ctx.fill(); } // canopy lanterns
   for (const [x,y] of [[-30,-30],[30,-30],[-30,30],[30,30]]){
     ctx.fillStyle='#3c3a44'; ctx.beginPath(); ctx.arc(x,y,12,0,6.29); ctx.fill();
     ctx.fillStyle='#c9a86a'; ctx.beginPath(); ctx.arc(x,y,5,0,6.29); ctx.fill(); }
@@ -526,6 +575,19 @@ function drawHUD(o){
     const w=ctx.measureText(S.msg).width+44;
     ctx.fillStyle='rgba(40,30,16,.88)'; roundRect(W/2-w/2,H-118,w,46,12); ctx.fill();
     ctx.fillStyle='#ffe9b8'; ctx.textAlign='center'; ctx.fillText(S.msg,W/2,H-88); ctx.textAlign='left'; }
+  const fav=FAVORS.find(f=>f.id===S.fav.active);
+  if (fav){ const p=favorProgress(fav,S);
+    ctx.fillStyle='rgba(40,30,16,.85)'; roundRect(22,190,470,40,11); ctx.fill();
+    ctx.strokeStyle='rgba(255,205,80,.5)'; ctx.lineWidth=1.5; ctx.stroke();
+    ctx.fillStyle='#ffe9b8'; ctx.font='600 16px Georgia'; ctx.textAlign='left';
+    ctx.fillText(`♥ Favor: ${fav.name} — ${Math.min(p.have,p.need)}/${p.need}  (reward: ${fav.rewardName.split(' —')[0]})`,40,216); }
+  const badges=Object.keys(S.fav.upgrades);
+  if (badges.length){ ctx.font='600 14px Georgia';
+    badges.forEach((b,i)=>{ const label={flameGuard:'🔥 Flame Guard',swiftCart:'🛒 Swift Cart',starMagnet:'★ Star Magnet',brightDome:'☀ Bright Dome'}[b];
+      const w=ctx.measureText(label).width+26;
+      ctx.fillStyle='rgba(18,28,34,.82)'; roundRect(22+i*178,238,w,32,16); ctx.fill();
+      ctx.strokeStyle='#ffcd50'; ctx.lineWidth=1.5; ctx.stroke();
+      ctx.fillStyle='#ffe9b8'; ctx.fillText(label,35+i*178,259); }); }
   drawMinimap(o);
   if (S.showMap) drawBigMap(o);
   if (S.done){ ctx.fillStyle='rgba(10,16,34,.16)'; ctx.fillRect(0,0,W,H);
