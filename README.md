@@ -18,7 +18,12 @@ out the nearest wish-star with a dotted scent trail. Six villagers offer
 favors along the route (quests.js) — a jar of fireflies, plums for the
 mill, fallen stars, a wandering flock — rewarding permanent upgrades:
 Flame Guard, Swift Cart, Star Magnet and Bright Dome, tracked in the HUD
-with favor progress and upgrade badges. A parallax horizon of snow peaks,
+with favor progress and upgrade badges. Gathering wish-stars and fireflies
+in quick succession builds a star-chain combo (up to x5 bonus); a flock of
+nine sheep grazes the meadow roads and scatters from a fast cart; and
+Ferryman Cole poles a lantern ferry across the river bend by the market —
+press E at either dock to ride to the far bank. Long dusk shadows rake
+east from every tree and the river sparkles in the low sun. A parallax horizon of snow peaks,
 drifting cloud shadows and a foreground canopy give the vale its depth.
 The vale itself is
 patchwork fields, grassy hills, river cliffs, a waterfall and a snow-capped
