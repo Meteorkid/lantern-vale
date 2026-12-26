@@ -11,6 +11,7 @@ import { makeTerrain, drawFields, drawHills, drawMountains, drawCliffs, drawWate
 import { tone, chime, setWind } from './audio.js';
 import { FAVORS, makeFavorState, favorProgress, favorComplete } from './quests.js';
 import { comboNext, comboAlive, makeFlock, sheepPos, startle, ferryPos, ferryDock, FERRY } from './events.js';
+import { drawSkyRoute, drawRouteSpine, drawNightFace } from './route.js';
 const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
 const W = 1280, H = 720;
 const params = new URLSearchParams(location.search);
@@ -329,6 +330,7 @@ function draw(){
   for (const r of ROADS){ ctx.strokeStyle='#c9a86a'; ctx.lineWidth=30; ctx.beginPath();
     r.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.stroke();
     ctx.strokeStyle='rgba(120,90,50,.5)'; ctx.lineWidth=3; ctx.setLineDash([16,20]); ctx.stroke(); ctx.setLineDash([]); }
+  drawSkyRoute(ctx, LANDMARKS, S.delivered, S.quest, S.t);
   // route to objective
   const o=objective();
   if (o && S.mode==='play'){ ctx.strokeStyle='rgba(255,205,80,.9)'; ctx.lineWidth=5; ctx.setLineDash([4,14]);
@@ -404,7 +406,8 @@ function drawDuskFront(){
     for (let y=0;y<=H;y+=36){ const x=fx+Math.sin(y*.018+S.t*1.6)*26; y?ctx.lineTo(x,y):ctx.moveTo(x,y); } ctx.stroke();
     if (fx>60&&fx<W-40){ ctx.save(); ctx.translate(fx-16,H/2); ctx.rotate(-Math.PI/2);
       ctx.fillStyle='#cdbcf2'; ctx.font='bold 19px Georgia'; ctx.textAlign='center';
-      ctx.fillText('☾  T H E   D U S K   F R O N T  ☾',0,0); ctx.restore(); } }
+      ctx.fillText('☾  T H E   D U S K   F R O N T  ☾',0,0); ctx.restore(); }
+    drawNightFace(ctx, fx, H, S.t); }
   // light domes over lit landmarks hold the night back
   for (const l of LANDMARKS){ if (!S.delivered.includes(l.id)&&!(l.id==='village'&&S.quest>0)) continue;
     const x=W/2+(l.x-S.camX)*z, y=H/2+(l.y-S.camY)*z; if (x<-440||x>W+440||y<-440||y>H+440) continue;
@@ -644,6 +647,7 @@ function drawHUD(o){
     ctx.strokeStyle='#ffcd50'; ctx.lineWidth=2; ctx.stroke();
     ctx.fillStyle='#ffe9b8'; ctx.textAlign='center'; ctx.fillText(label,W/2,46); ctx.textAlign='left';
     ctx.fillStyle='#ffcd50'; roundRect(W/2-w/2+8,52,(w-16)*Math.max(0,1-S.comboT/7),4,2); ctx.fill(); }
+  drawRouteSpine(ctx, LANDMARKS, S.delivered, S.quest, S.t, W, H);
   drawMinimap(o);
   if (S.showMap) drawBigMap(o);
   if (S.done){ ctx.fillStyle='rgba(10,16,34,.16)'; ctx.fillRect(0,0,W,H);
@@ -708,20 +712,20 @@ function drawTitle(){
   ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
   ctx.textAlign='center';
   ctx.fillStyle='#ffcd50'; ctx.font='600 21px Georgia';
-  ctx.fillText('✦  N I G H T   W A L K S  ✦',W/2,196);
-  ctx.fillStyle='#fff6df'; ctx.font='bold 96px Georgia';
+  ctx.fillText('✦  L A N T E R N   V A L E  ✦',W/2,196);
+  ctx.fillStyle='#fff6df'; ctx.font='bold 104px Georgia';
   ctx.shadowColor='rgba(0,0,0,.5)'; ctx.shadowBlur=18;
-  ctx.fillText('Lantern Vale',W/2,292); ctx.shadowBlur=0;
+  ctx.fillText('Night Walks',W/2,292); ctx.shadowBlur=0;
   ctx.font='24px Georgia'; ctx.fillStyle='#f2e8cf';
-  ctx.fillText('A wall of dusk sweeps the valley. Only lit landmarks hold it back.',W/2,344);
-  ctx.fillText('Race the front by cart, hang five lanterns, keep your flame alive —',W/2,378);
-  ctx.fillText('in the dark, wish-stars count double.',W/2,412);
+  ctx.fillText('The night itself is walking in — a living wall with a moon for a face.',W/2,344);
+  ctx.fillText('Light five landmarks, ignite the sky-lantern route, hold it back.',W/2,378);
+  ctx.fillText('Race it by cart, keep your flame alive — in the dark, wish-stars count double.',W/2,412);
   const pulse=.75+.25*Math.sin(S.t*3);
   ctx.fillStyle=`rgba(255,205,80,${pulse})`; roundRect(W/2-190,462,380,62,31); ctx.fill();
   ctx.fillStyle='#4a3200'; ctx.font='bold 25px Georgia';
   ctx.fillText('▶  Press Enter to begin',W/2,503);
   ctx.fillStyle='#e8e2d0'; ctx.font='18px Georgia';
-  ctx.fillText('14 villagers · 6 favors · star-chain combos · sheep flock · river ferry · S-grade receipt',W/2,572);
+  ctx.fillText('sky-lantern route · 14 villagers · 6 favors · star combos · sheep & ferry · S-grade receipt',W/2,572);
   ctx.fillText('WASD walk · Shift run · E chat & cart · M map · catch fireflies at dusk',W/2,602);
   ctx.textAlign='left';
   drawMinimap(objective());

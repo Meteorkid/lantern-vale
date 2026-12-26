@@ -1,4 +1,4 @@
-# Lantern Vale
+# Night Walks — Lantern Vale
 
 [![make.fun · best-open-world-game-20261224-0000](https://make.fun/badge/best-open-world-game-20261224-0000.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
 [![rank](https://make.fun/badge/best-open-world-game-20261224-0000/Meteorkid/lantern-vale/rank.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
@@ -6,8 +6,12 @@
 
 An original open-world errand game in one static page — no build step, no network.
 
-Night walks: a wall of dusk sweeps the valley west to east, and only lit
-landmarks hold it back, each throwing a light-dome refuge. Race the front on
+The night itself walks in: a living wall of dusk with a crescent-moon face
+sweeps the valley west to east, and only lit landmarks hold it back, each
+throwing a light-dome refuge. Every landmark you light ignites its arc of
+the sky-lantern route — a chain of glowing arcs across the sky with paper
+lanterns drifting along the lit spans, mirrored by a route spine in the HUD
+so your progress reads from anywhere in the vale. Race the front on
 foot or by lantern-cart and hang five festival lanterns — Wheatwind Mill,
 Gullrest Light, Pine Shrine, River Market, Star Observatory — before it takes
 your flame. In the dark you slow and your flame drains, but wish-stars count

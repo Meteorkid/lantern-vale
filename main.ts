@@ -1,4 +1,4 @@
-const ENTRY_TITLE = 'LANTERN VALE — night walks: outrun the wall of dusk by cart, only lit landmarks hold it back · star-chain combos · sheep flock · river ferry · 6 favors, 4 upgrades · fox companion';
+const ENTRY_TITLE = 'NIGHT WALKS — a living wall of night with a moon for a face hunts your cart; light 5 landmarks to ignite the sky-lantern route · star combos · sheep & ferry · fox · S-grade finale';
 console.log(ENTRY_TITLE);
 // A working best-game-01 entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
